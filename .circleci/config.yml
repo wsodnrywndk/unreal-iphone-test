@@ -1,0 +1,28 @@
+version: 2.1
+jobs:
+  preflight:
+    machine:
+      image: ubuntu-2404:current
+    resource_class: large.gen2
+    steps:
+      - checkout
+      - run:
+          name: Measure build machine and validate test project
+          command: |
+            set -eu
+            uname -m
+            nproc
+            free -h
+            df -h .
+            unzip -t IceLab-UE59-source.zip
+            unzip -q IceLab-UE59-source.zip
+            python3 -m json.tool RinkTest/UnrealIPhoneTest.uproject
+            test -f RinkTest/Source/UnrealIPhoneTest/RinkTestMode.cpp
+            echo 'Preflight only: Unreal 5.9 installed engine with Wasm support is still required.'
+workflows:
+  unreal-iphone-test:
+    jobs:
+      - preflight:
+          filters:
+            branches:
+              only: main
