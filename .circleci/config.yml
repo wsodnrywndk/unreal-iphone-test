@@ -16,7 +16,7 @@ jobs:
             git clone --depth 1 --single-branch --branch 5.9.0-release https://github.com/UnrealEngine/UnrealEngine.git UE
             test "$(git -C UE rev-parse HEAD)" = 3eff67728f3af055923319b71972e86b39cc77bd
             cd UE
-            ./Setup.sh --force --no-cache --threads=8 --exclude=Win64 --exclude=Win32 --exclude=Windows --exclude=Mac --exclude=MacOS --exclude=IOS --exclude=TVOS --exclude=Android --exclude=HoloLens --exclude=LinuxArm64
+            ./Setup.sh --force --no-cache --threads=8 --exclude=Win64 --exclude=Win32 --exclude=Windows --exclude=Mac --exclude=MacOS --exclude=TVOS --exclude=Android --exclude=HoloLens --exclude=LinuxArm64
             df -h .
       - run:
           name: Install WebAssembly SDK and verify target
