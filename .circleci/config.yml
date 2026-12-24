@@ -13,6 +13,8 @@ jobs:
             set -euo pipefail
             df -h .
             unzip -q IceLab-UE59-source.zip
+            sed -i 's/BuildSettingsVersion.V5/BuildSettingsVersion.V8/g' RinkTest/Source/*.Target.cs
+            grep DefaultBuildSettings RinkTest/Source/*.Target.cs
             git clone --depth 1 --single-branch --branch 5.9.0-release https://github.com/UnrealEngine/UnrealEngine.git UE
             test "$(git -C UE rev-parse HEAD)" = 3eff67728f3af055923319b71972e86b39cc77bd
             cd UE
