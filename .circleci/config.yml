@@ -1,28 +1,55 @@
 version: 2.1
 jobs:
-  preflight:
+  source_web_trial:
     machine:
       image: ubuntu-2404:current
     resource_class: large.gen2
     steps:
       - checkout
       - run:
-          name: Measure build machine and validate test project
+          name: Fetch public UE 5.9.0 source and dependencies
+          no_output_timeout: 15m
           command: |
-            set -eu
-            uname -m
-            nproc
-            free -h
+            set -euo pipefail
             df -h .
-            unzip -t IceLab-UE59-source.zip
             unzip -q IceLab-UE59-source.zip
-            python3 -m json.tool RinkTest/UnrealIPhoneTest.uproject
-            test -f RinkTest/Source/UnrealIPhoneTest/RinkTestMode.cpp
-            echo 'Preflight only: Unreal 5.9 installed engine with Wasm support is still required.'
+            git clone --depth 1 --single-branch --branch 5.9.0-release https://github.com/UnrealEngine/UnrealEngine.git UE
+            test "$(git -C UE rev-parse HEAD)" = 3eff67728f3af055923319b71972e86b39cc77bd
+            cd UE
+            ./Setup.sh --force --no-cache --threads=8 --exclude=Win64 --exclude=Win32 --exclude=Windows --exclude=Mac --exclude=MacOS --exclude=IOS --exclude=TVOS --exclude=Android --exclude=HoloLens --exclude=LinuxArm64
+            df -h .
+      - run:
+          name: Install WebAssembly SDK and verify target
+          no_output_timeout: 10m
+          command: |
+            set -euo pipefail
+            git clone --depth 1 https://github.com/emscripten-core/emsdk.git emsdk
+            ./emsdk/emsdk install 6.0.10
+            ./emsdk/emsdk activate 6.0.10
+            source emsdk/emsdk_env.sh
+            export WASM_EMSDK_ROOT="$PWD/emsdk"
+            UE/Engine/Build/BatchFiles/RunUAT.sh Turnkey -command=VerifySdk -platform=Wasm
+      - run:
+          name: Compile and package Ice Lab for WebGPU
+          no_output_timeout: 15m
+          command: |
+            set -euo pipefail
+            source emsdk/emsdk_env.sh
+            export WASM_EMSDK_ROOT="$PWD/emsdk"
+            project="$PWD/RinkTest/UnrealIPhoneTest.uproject"
+            UE/Engine/Build/BatchFiles/Linux/Build.sh ShaderCompileWorker Linux Development -NoDebugInfo -MaxParallelActions=4
+            UE/Engine/Build/BatchFiles/Linux/Build.sh UnrealIPhoneTestEditor Linux Development "$project" -NoDebugInfo -MaxParallelActions=4
+            UE/Engine/Build/BatchFiles/RunUAT.sh BuildCookRun -project="$project" -platform=Wasm -clientconfig=Shipping -cookflavor=ASTC -build -cook -stage -pak -iostore -package -archive -archivedirectory="$PWD/WebBuild" -unattended -nop4 -utf8output
+            test -f WebBuild/Wasm/index.html
+            find WebBuild/Wasm -name '*.wasm' -type f | grep .
+            du -sh WebBuild/Wasm
+      - store_artifacts:
+          path: WebBuild/Wasm
+          destination: IceLab-Web
 workflows:
-  unreal-iphone-test:
+  source-web-trial:
     jobs:
-      - preflight:
+      - source_web_trial:
           filters:
             branches:
               only: main
